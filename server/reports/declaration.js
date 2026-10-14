@@ -63,7 +63,7 @@ export function declaration(db, runId) {
     {
       title: "How the Store Brain identifies stock, expiry and slow-moving conditions",
       points: [
-        `The Store Brain is rule-based. It reviews every product at close using d̂ = mean of (units sold + lost demand) over the last ${b.forecastWindowDays} days; days before history exists use the plan. The forecast is not weekday-aware.`,
+        `The Store Brain is rule-based. It reviews every product at close using its forecast daily demand: the mean of (units sold + lost demand) over the last ${b.forecastWindowDays} days, with the plan filling days before history exists. The forecast is not weekday-aware.`,
         `SOLD_OUT: stock reached 0 during the day or demand was lost. LOW_STOCK: usable cover below ${b.policies.shortLife.lowStockDays} day (short-life), ${b.policies.chilled.lowStockDays} day (chilled) or ${b.policies.ambient.lowStockDays} days (shelf-stable), which is below each policy's normal operating level.`,
         `EXPIRED_REMOVED at open; NEAR_EXPIRY at close.`,
         `SLOW_MOVER: shelf-stable stock above ${sm.coverDaysThreshold} days of cover at observed demand (from day ${sm.minDaysElapsed}), cleared below ${sm.clearBelowCoverDays} days; or a perishable writing off more than ${sm.perishableWriteOffRate * 100}% of units over ${b.forecastWindowDays} days.`,
@@ -74,7 +74,7 @@ export function declaration(db, runId) {
       title: "How replenishment decisions are made under the cash constraint",
       points: [
         `Orders are placed at close, paid from operating cash immediately, and arrive before customers the next morning (fixed one-day lead time). No orders are placed on Day ${c.store.days}.`,
-        `Short-life (≤ ${b.policies.shortLife.maxShelfLifeDays}-day shelf life): reviewed daily, order up to d̂ × min(${b.policies.shortLife.orderUpToDays}, shelf life) days.`,
+        `Short-life (≤ ${b.policies.shortLife.maxShelfLifeDays}-day shelf life): reviewed daily, order up to forecast daily demand × min(${b.policies.shortLife.orderUpToDays}, shelf life) days.`,
         `Chilled: reorder below ${b.policies.chilled.reorderPointDays} days of usable cover, up to ${b.policies.chilled.orderUpToDays} days (capped at shelf life). Shelf-stable: reorder below ${b.policies.ambient.reorderPointDays} days, up to ${b.policies.ambient.orderUpToDays} days (${sm.slowOrderUpToDays} days while flagged slow).`,
         `Targets are multiplied by a per-product safety factor: +${sf.sellOutStep} after a sell-out (max ${sf.max}), −${sf.writeOffStep} after high write-off (min ${sf.min}), at most once every ${sf.cooldownDays} days. Quantities round up to whole supplier cases.`,
         `Cash constraint: candidate orders are ranked (A-class sold out → perishable low stock → other low stock → routine top-up, then by gross profit per day) and approved while cost ≤ cash available. An order that cannot be afforded is cut to the cases affordable and recorded as CASH_CONSTRAINED. The database rejects any order that would take cash below zero.`,

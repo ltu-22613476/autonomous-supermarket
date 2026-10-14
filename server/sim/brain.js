@@ -67,13 +67,13 @@ export function createBrain(config, catalogue) {
       const m = mem[p.id];
       m.history.push({ sold: s.sold, lost: s.lost, expired: s.expired });
 
-      const dHat = forecast(p);
+      const forecastPerDay = forecast(p);
       const usable = s.closing - s.nearExpiry;
-      const cover = usable / Math.max(dHat, 0.01);
+      const cover = usable / Math.max(forecastPerDay, 0.01);
       const policy = rules.policies[p.policy_class];
       const soldOut = s.lost > 0 || s.closing === 0;
       const lowStock = !soldOut && cover < policy.lowStockDays;
-      const base = { dHat: r2(dHat), closing: s.closing, usable, cover: r2(cover), safety: m.safety, policy: p.policy_class };
+      const base = { forecastPerDay: r2(forecastPerDay), closing: s.closing, usable, cover: r2(cover), safety: m.safety, policy: p.policy_class };
 
       if (soldOut) {
         events.push({
@@ -151,7 +151,7 @@ export function createBrain(config, catalogue) {
           ? sm.slowOrderUpToDays
           : policy.orderUpToDays;
       const due = p.policy_class === "shortLife" || soldOut || cover < policy.reorderPointDays;
-      const target = Math.ceil(dHat * days * m.safety);
+      const target = Math.ceil(forecastPerDay * days * m.safety);
       const need = target - usable;
       if (due && need > 0) {
         const qty = Math.ceil(need / p.case_qty) * p.case_qty;
@@ -167,7 +167,7 @@ export function createBrain(config, catalogue) {
           product: p,
           qty,
           priority,
-          gpPerDay: dHat * (p.retail_cost - p.wholesale_cost),
+          gpPerDay: forecastPerDay * (p.retail_cost - p.wholesale_cost),
           reason: soldOut ? "sold out" : lowStock ? "low stock" : p.policy_class === "shortLife" ? "daily fresh top-up" : "below reorder point",
           data: { ...base, targetDays: days, targetUnits: target, need, caseQty: p.case_qty, slow: m.slow },
         });
@@ -212,7 +212,7 @@ export function createBrain(config, catalogue) {
           type: "REORDER",
           product: p,
           severity: "info",
-          message: `Ordered ${approved} × ${p.name} (${money(cost)}) — ${c.reason}; d̂ ${c.data.dHat}/day, target ${c.data.targetUnits}, usable ${c.data.usable}`,
+          message: `Ordered ${approved} × ${p.name} (${money(cost)}) — ${c.reason}; forecast ${c.data.forecastPerDay}/day, target ${c.data.targetUnits}, usable ${c.data.usable}`,
           data,
           order,
         });

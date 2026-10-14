@@ -354,7 +354,7 @@ function materialCases(db, runId, D, byId, slowMovers, constrainedOrders) {
   }
 
   for (const s of slowMovers.filter((s) => s.policy === "ambient").slice(0, 2)) {
-    const at = get(`SELECT json_extract(data_json, '$.usable') usable, json_extract(data_json, '$.cover') cover, json_extract(data_json, '$.dHat') dHat
+    const at = get(`SELECT json_extract(data_json, '$.usable') usable, json_extract(data_json, '$.cover') cover, json_extract(data_json, '$.forecastPerDay') forecastPerDay
       FROM brain_events WHERE run_id = @run AND product_id = @pid AND type = 'SLOW_MOVER' ORDER BY day LIMIT 1`, { pid: s.id });
     const after = get(`SELECT count(*) n, coalesce(sum(approved_qty), 0) q FROM orders WHERE run_id = @run AND product_id = @pid AND day_placed >= @day`, { pid: s.id, day: s.firstDay });
     cases.push({
@@ -362,7 +362,7 @@ function materialCases(db, runId, D, byId, slowMovers, constrainedOrders) {
       day: s.firstDay,
       productId: s.id,
       product: s.name,
-      condition: `${at.usable} units = ${at.cover} days of cover at observed ${at.dHat}/day (selling at ${s.vsPlanPct}% of plan)`,
+      condition: `${at.usable} units = ${at.cover} days of cover at a forecast of ${at.forecastPerDay}/day (selling at ${s.vsPlanPct}% of plan)`,
       action: `Order-up-to cut to 5 days; ${after.n} order(s) (${after.q} units) placed afterwards`,
       outcome: `Day ${D}: ${s.closingUnits} units` + (s.closingCoverDays != null ? `, ${s.closingCoverDays} days of cover` : "") +
         (s.clearedDay ? `; flag cleared day ${s.clearedDay}` : "; still flagged"),

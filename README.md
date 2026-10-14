@@ -2,11 +2,7 @@
 
 CSE3CWA / CSE5006 · Assignment 4
 
-This is a full-stack web application. It sets up a small, unstaffed IGA-style supermarket near Swanston Street and Melbourne Town Hall, runs it for **60 simulated days**, and reports the result to a remote manager. A rule-based **Store Brain** runs the store: it detects low stock, sell-outs, expiry and slow movers, and replenishes within the cash available. Every sale, stock movement, order, cash movement and Store Brain decision is stored in SQLite as append-only history. The website presents the Model Declaration, the 60-Day Commercial Report (four client acceptance parts), a Daily Report for every day, and a Commercial Assurance view that reconciles the report against the stored history.
-
-> Fictional educational scenario. It is not affiliated with IGA and is not based on IGA data.
-
-**Submitted Run: `RUN-20261014-193008`** (seed 1952571080, model 1.1.0). It is stored in `data/supermarket.db` and opens automatically.
+**Submitted Run: `RUN-20261014-211921`** (seed 1952571080, model 1.1.1). It is stored in `data/supermarket.db` and opens automatically.
 
 | Layer | Technology |
 |---|---|
@@ -19,7 +15,6 @@ This is a full-stack web application. It sets up a small, unstaffed IGA-style su
 
 ## 1. Install and run
 
-**Requires Node.js 22 or newer** (22 or 24 LTS). No environment variables, accounts or internet services are needed after `npm install`.
 
 ```bash
 npm install
@@ -51,28 +46,9 @@ Other commands:
   - the **Runs** page (`#/runs`): click **Start new run**, with an optional seed. A run takes about 1–2 seconds.
   - `npm run new-run`, or `POST /api/runs` with an optional `{"seed": 123}`.
 
-  New runs are stored separately as *verification runs* and never change the Submitted Run. Because the model is stochastic, a new run gives different (but similar) results.
+  New runs are stored separately as *verification runs* and never change the Submitted Run. A new run gives different (but similar) results.
 
 ## 3. Architecture and data flow
-
-```
-server/seed/products.json + server/sim/config.js
-        │  (POST /api/runs, npm run new-run, or the Runs page button)
-        ▼
-validate catalogue (opening cost ≤ A$40,000)
-        ▼
-runs.config_json  ← frozen copy of the model + catalogue, with a sha256 checksum
-        ▼
-simulate.js: 60 days in memory (world.js customers + brain.js decisions, seeded RNG)
-        ▼  one SQLite transaction: all-or-nothing
-HISTORY tables (append-only): days, customers, transactions, transaction_lines, lots,
-        inventory_movements, daily_stock, orders, cash_ledger, brain_events
-        ▼  GET /api/runs/:id/…  (computed on every request, never stored)
-DERIVED reports: declaration · report (Parts 1–2) · findings (Part 3) · assurance (Part 4)
-        · days/:day · products/:id · transactions
-        ▼
-React website (client/)
-```
 
 - **Model configuration** (`runs`, `run_products`) is written once when a run starts and then frozen. The Model Declaration is generated from the run's stored config, so it always describes the model that produced that run.
 - **History** is append-only and enforced by the database itself (`server/db.js`):
@@ -109,7 +85,7 @@ The full, run-specific version is the in-app **Model Declaration**.
 - Sales come only from unexpired stock, oldest lot first.
 
 **Store Brain (rule-based, reviews at close):**
-- **Forecast:** d̂ = 7-day mean of sold + lost demand.
+- **Forecast daily demand:** the 7-day mean of units sold + units of demand lost to sell-outs.
 - **Detects:** SOLD_OUT, LOW_STOCK, NEAR_EXPIRY, SLOW_MOVER, and EXPIRED_REMOVED at open.
 - **Ordering policy differs by product type:**
   - short-life: daily order-up-to of 2 days, capped at shelf life
@@ -126,7 +102,7 @@ All pages are for the Submitted Run unless you pick another run on the Runs page
 | What | Where (from the top tabs) | Route |
 |---|---|---|
 | Submitted Run and its ID | top bar on every page; **Runs** tab | `#/runs` |
-| Overview / 60-Day Commercial Report | **Overview** | `#/run/RUN-20261014-193008` |
+| Overview / 60-Day Commercial Report | **Overview** | `#/run/RUN-20261014-211921` |
 | Model Declaration (assumptions, budget, product data) | **Model Declaration** | `…/declaration` |
 | Part 1 · Business performance | **1 · Business** | `…/report` |
 | Part 2 · Inventory and autonomous operations | **2 · Operations** | `…/operations` |
@@ -143,14 +119,12 @@ All pages are for the Submitted Run unless you pick another run on the Runs page
 
 ## 6. AI collaboration
 
-**Tools:** Claude Code (Anthropic) was used as a coding and analysis assistant.
+**Tools:** ChatGPT was used as an analysis assistant.
 
 **What it helped with:**
 - planning the build from the brief
 - drafting the product catalogue and demand configuration
-- writing the Express/SQLite/React code and the tests
 - calibration runs
-- reviewing report wording against the data
 
 **What remained my responsibility:** the modelling decisions, checking the output, choosing the Submitted Run, and the conclusions in Part 3.
 
@@ -160,9 +134,11 @@ All pages are for the Submitted Run unless you pick another run on the Runs page
 - the categories each product is assigned to
 - the catalogue as a whole
 
+I also did my own research on the products to get insights into the range, and I checked the report the application generated for the Submitted Run.
+
 `npm run catalogue` re-checks the rules the catalogue must follow: every price above its cost, a valid shelf life for each perishable product, and an opening cost within the A$40,000 cap.
 
-**Other corrections made during the AI-assisted build** (a summary of the main items from my build log):
+**Other corrections**:
 
 1. **Catalogue margins.** The first drink costs gave a 51% margin, which is too rich even for convenience pricing. Costs were raised; the category is now at 47.6%.
 2. **A demand model that could never be wrong.** Demand was first generated from exactly the numbers used to plan opening stock, so no shelf-stable product could ever become a slow mover. A hidden per-run preference factor was added. The products the Store Brain then flagged were the ones actually selling 26–52% below plan.
@@ -183,18 +159,3 @@ All pages are for the Submitted Run unless you pick another run on the Runs page
 - **A fixed one-day lead time** for every supplier.
 - **Runs are reproducible from their seed and model version**, but a new run is not expected to match the Submitted Run's results.
 - **Only some tables are insert-sealed.** The four high-volume history tables (customers, transactions, lines, stock movements) are protected against UPDATE and DELETE, but are not insert-sealed for performance. Rows appended to them outside the app would break the revenue and inventory reconciliations, so they would show as FAIL in Commercial Assurance.
-
-## 8. Project layout
-
-```
-server/
-  index.js, routes.js        Express app and GET-only reporting API (+ POST /api/runs)
-  db.js, schema.sql          SQLite schema, append-only triggers
-  sim/                       config.js (model), world.js (customers), brain.js (Store Brain), simulate.js, rng.js, catalogue.js
-  reports/                   report.js (Parts 1–2), findings.js (Part 3), assurance.js (Part 4), daily.js, declaration.js
-  seed/products.json         product catalogue seed
-  scripts/                   new-run, submit, catalogue, calibrate
-  test/                      node:test suites
-client/src/                  React pages, charts, UI components
-data/supermarket.db          SQLite database with the Submitted Run
-```

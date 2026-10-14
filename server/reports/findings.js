@@ -80,7 +80,7 @@ export function findings(db, runId) {
           ? `${CATEGORIES[topRevenueCat]} is also the store's largest revenue category, so the problem sits where the money is.`
           : `The heaviest write-off is in ${CATEGORIES[cat[0]?.category] ?? "perishables"}, while the largest revenue category is ${CATEGORIES[topRevenueCat]}.`),
       recommendation:
-        `Make short-life forecasts weekday-aware (a day-of-week index on d̂) and order less on Friday and Saturday evenings; trial an evening markdown on NEAR_EXPIRY stock; ` +
+        `Make short-life forecasts weekday-aware (a day-of-week index on the forecast) and order less on Friday and Saturday evenings; trial an evening markdown on NEAR_EXPIRY stock; ` +
         `ask suppliers about smaller packs or split deliveries for ${worst.name}. Measure the change in write-off % and sold-out days over the next 4 weeks of real trading.`,
       limitation:
         `Weekend and weekday demand levels and their randomness are modelling assumptions, and markdown is not modelled, so the size of the improvement is not proven by this run.`,
