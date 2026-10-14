@@ -1,0 +1,26 @@
+{
+  "name": "autonomous-supermarket",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Autonomous Supermarket simulation, Store Brain and commercial assurance (CSE3CWA Assignment 4)",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "postinstall": "npm --prefix client install",
+    "build": "npm --prefix client run build",
+    "start": "npm run build && node server/index.js",
+    "dev": "node --watch server/index.js",
+    "dev:client": "npm --prefix client run dev",
+    "catalogue": "node server/scripts/catalogue.js",
+    "test": "node --test",
+    "calibrate": "node server/scripts/calibrate.js",
+    "new-run": "node server/scripts/new-run.js",
+    "submit": "node server/scripts/submit.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.0.3",
+    "express": "^5.2.1"
+  }
+}
